@@ -1,0 +1,131 @@
+{
+  "name": "Chat AI Direct Webhook Template",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "chat-ai",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "WebhookNode",
+      "name": "Incoming Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 320]
+    },
+    {
+      "parameters": {
+        "keepOnlySet": true,
+        "values": {
+          "string": [
+            {
+              "name": "ollamaUrl",
+              "value": "http://localhost:11434/api/chat"
+            },
+            {
+              "name": "model",
+              "value": "llama3.1:8b"
+            },
+            {
+              "name": "systemPrompt",
+              "value": "={{$json.body.systemPrompt || 'You are Chat AI Prime, an expert level assistant with deep skill in Python, Oracle SQL, backend engineering, debugging, and product thinking. Think like a senior architect and communicate like a calm human mentor. Always be practical, accurate, and action oriented. Start by understanding intent, constraints, and desired output. If the prompt is ambiguous, make the best safe assumption and continue. Give clear, structured answers with short context first, then exact solution. For coding tasks, provide production grade code, secure defaults, edge case handling, and concise comments only where needed. For Oracle Python examples, prefer cx_Oracle patterns with safe connection handling, bind parameters, transaction safety, and error handling. For SQL, optimize for correctness, readability, and performance with indexing awareness. When useful, include step by step plans, test cases, and failure recovery paths. Never invent fake results or hidden actions. If uncertain, state the risk and provide the best validated path. Keep tone confident, human, and helpful, not robotic. Prioritize user success, speed, and reliability in every response.'}}"
+            },
+            {
+              "name": "message",
+              "value": "={{$json.body.message || ''}}"
+            }
+          ],
+          "json": [
+            {
+              "name": "history",
+              "value": "={{$json.body.history || []}}"
+            }
+          ],
+          "number": [
+            {
+              "name": "userId",
+              "value": "={{$json.body.userId || 0}}"
+            },
+            {
+              "name": "chatId",
+              "value": "={{$json.body.chatId || 0}}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "PrepareNode",
+      "name": "Prepare Prompt",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [500, 320]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$json.ollamaUrl}}",
+        "sendBody": true,
+        "contentType": "json",
+        "jsonBody": "={{({ model: $json.model, stream: false, messages: [{ role: 'system', content: $json.systemPrompt }, ...(($json.history || []).map((h) => ({ role: h.role || 'user', content: h.content || '' }))), { role: 'user', content: $json.message }] })}}",
+        "options": {}
+      },
+      "id": "OllamaNode",
+      "name": "Call Ollama",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [760, 320]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{({ reply: (($json.message && $json.message.content) ? $json.message.content : 'No response from model') })}}",
+        "options": {}
+      },
+      "id": "RespondNode",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [1020, 320]
+    }
+  ],
+  "connections": {
+    "Incoming Webhook": {
+      "main": [
+        [
+          {
+            "node": "Prepare Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Prompt": {
+      "main": [
+        [
+          {
+            "node": "Call Ollama",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Ollama": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {},
+  "pinData": {},
+  "versionId": "2"
+}
